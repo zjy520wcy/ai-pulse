@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>AI Pulse — Intelligence Briefing</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Manrope:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet"/>
+<script>
+tailwind.config={theme:{extend:{fontFamily:{display:['Syne','sans-serif'],body:['Manrope','sans-serif'],mono:['JetBrains Mono','monospace']},colors:{surface:'#07070a',raised:'#111114',subtle:'#1a1a1f',border:'#252529',accent:'#f59e0b',cyan:'#06b6d4',muted:'#62626b',light:'#e4e4e7'}}}};
+</script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Manrope',sans-serif;background:#07070a;color:#e4e4e7;overflow-x:hidden}
+::selection{background:#f59e0b33;color:#f59e0b}
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-thumb{background:#252529;border-radius:2px}
+body::before{content:'';position:fixed;inset:0;z-index:9999;pointer-events:none;opacity:.03;
+background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+@keyframes reveal{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+@keyframes marquee{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+@keyframes slide-up{from{opacity:0;transform:translateY(100%)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulse-dot{0%,100%{opacity:.15}50%{opacity:.6}}
+.reveal{animation:reveal .7s cubic-bezier(.16,1,.3,1) both}
+.d1{animation-delay:.08s}.d2{animation-delay:.16s}.d3{animation-delay:.24s}.d4{animation-delay:.32s}.d5{animation-delay:.4s}.d6{animation-delay:.48s}
+
+.card{background:#111114;border:1px solid #252529;border-radius:16px;transition:all .4s cubic-bezier(.16,1,.3,1)}
+.card:hover{border-color:#f59e0b33;transform:translateY(-3px);box-shadow:0 24px 48px -12px rgba(0,0,0,.5),0 0 0 1px rgba(245,158,11,.1)}
+.tag{border:1px solid #252529;border-radius:999px;padding:6px 14px;font-size:13px;transition:all .3s;cursor:pointer;white-space:nowrap}
+.tag:hover{border-color:#06b6d4;color:#06b6d4;box-shadow:0 0 20px #06b6d422}
+.badge{font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;letter-spacing:.08em;padding:3px 8px;border-radius:4px}
+
+/* Nav active indicator */
+.nav-item{position:relative;transition:color .2s}
+.nav-item::after{content:'';position:absolute;bottom:-2px;left:0;right:0;height:2px;background:#f59e0b;transform:scaleX(0);transition:transform .25s cubic-bezier(.16,1,.3,1)}
+.nav-item:hover::after,.nav-item.active::after{transform:scaleX(1)}
+.nav-item:hover,.nav-item.active{color:#e4e4e7}
+
+/* Canvas glow */
+#neuro-canvas{position:absolute;inset:0;z-index:0}
+
+/* Rank number glow */
+.rank-num{font-family:'Syne',sans-serif;font-weight:800;background:linear-gradient(135deg,#f59e0b,#f97316);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
+
+/* Bottom sheet */
+.bottom-sheet{animation:slide-up .5s cubic-bezier(.16,1,.3,1) both}
+
+/* Heatmap cells */
+.hm{width:10px;height:10px;border-radius:2px;transition:transform .15s}.hm:hover{transform:scale(2)}
+
+/* News item hover */
+.news-row{transition:all .25s;border-left:2px solid transparent}
+.news-row:hover{background:#111114;border-left-color:#f59e0b;padding-left:16px}
+</style>
+</head>
+<body>
+
+<!-- ===================== FIXED NAV BAR ===================== -->
+<nav class="fixed top-0 left-0 right-0 z-40 border-b border-border/60" style="background:rgba(7,7,10,.82);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)">
+  <div class="max-w-[1400px] mx-auto px-6 md:px-10 flex items-center justify-between h-14">
+    <!-- Logo -->
+    <div class="flex items-center gap-2.5">
+      <div class="w-7 h-7 bg-accent rounded-lg flex items-center justify-center">
+        <i data-lucide="zap" class="w-3.5 h-3.5 text-surface"></i>
+      </div>
+      <span class="font-display font-bold text-[15px] tracking-tight">AI Pulse</span>
+    </div>
+    <!-- Nav links -->
+    <div class="hidden md:flex items-center gap-8 text-[13px] text-muted font-medium">
+      <a href="#news" class="nav-item active flex items-center gap-1.5"><i data-lucide="newspaper" class="w-3.5 h-3.5"></i>新闻</a>
+      <a href="#feeds" class="nav-item flex items-center gap-1.5"><i data-lucide="rss" class="w-3.5 h-3.5"></i>订阅源</a>
+      <a href="#curated" class="nav-item flex items-center gap-1.5"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i>精选推送</a>
+      <a href="#github" class="nav-item flex items-center gap-1.5"><i data-lucide="github" class="w-3.5 h-3.5"></i>GitHub 趋势</a>
+    </div>
+    <!-- Right side -->
+    <div class="flex items-center gap-4">
+      <button class="hidden sm:flex items-center gap-2 text-xs text-muted bg-subtle border border-border rounded-lg px-3 py-1.5 hover:border-muted transition-colors">
+        <i data-lucide="search" class="w-3.5 h-3.5"></i>
+        <span>搜索</span>
+        <kbd class="ml-2 font-mono text-[10px] text-muted/60 bg-surface px-1.5 py-0.5 rounded border border-border">⌘K</kbd>
+      </button>
+      <div class="flex items-center gap-1.5">
+        <span class="w-1.5 h-1.5 rounded-full bg-accent animate-pulse"></span>
+        <span class="text-[11px] font-semibold text-accent">LIVE</span>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- ===================== HERO: SPLIT LAYOUT ===================== -->
+<header id="news" class="relative min-h-[92vh] pt-14 flex overflow-hidden">
+
+  <!-- LEFT: Animated neural network canvas -->
+  <div class="relative w-full lg:w-[55%] flex flex-col justify-center px-6 md:px-10 lg:px-16 py-16">
+    <canvas id="neuro-canvas"></canvas>
+    <!-- Ambient light blobs -->
+    <div class="absolute top-[10%] left-[20%] w-[500px] h-[500px] rounded-full opacity-[.06] pointer-events-none" style="background:radial-gradient(circle,#f59e0b,transparent 65%)"></div>
+    <div class="absolute bottom-[5%] left-[5%] w-[350px] h-[350px] rounded-full opacity-[.04] pointer-events-none" style="background:radial-gradient(circle,#06b6d4,transparent 65%)"></div>
+
+    <div class="relative z-10 max-w-xl">
+      <p class="font-mono text-[11px] text-accent tracking-[.25em] uppercase mb-5 reveal d1 flex items-center gap-2">
+        <i data-lucide="radio" class="w-3.5 h-3.5"></i> Breaking · 核爆级资讯
+      </p>
+      <h1 class="font-display font-extrabold text-[clamp(2rem,5.5vw,4.5rem)] leading-[1.08] tracking-tight mb-6 reveal d2">
+        GPT-5 正式发布<br/>
+        <span class="text-accent">原生多模态.</span><br/>
+        <span class="text-muted">百万级上下文.</span>
+      </h1>
+      <div class="space-y-2.5 mb-8 reveal d3">
+        <div class="flex items-center gap-3 text-sm text-light/70">
+          <i data-lucide="check-circle-2" class="w-4 h-4 text-accent flex-shrink-0"></i>
+          推理能力提升 <strong class="text-light font-semibold ml-1">3.7 倍</strong>，MMLU-Pro 92.4%
+        </div>
+        <div class="flex items-center gap-3 text-sm text-light/70">
+          <i data-lucide="check-circle-2" class="w-4 h-4 text-accent flex-shrink-0"></i>
+          <strong class="text-light font-semibold">128 万</strong>&nbsp;Token 原生上下文窗口
+        </div>
+        <div class="flex items-center gap-3 text-sm text-light/70">
+          <i data-lucide="check-circle-2" class="w-4 h-4 text-accent flex-shrink-0"></i>
+          API 定价降低 <strong class="text-light font-semibold ml-1">60%</strong>，Plus 用户即日可用
+        </div>
+      </div>
+      <div class="flex items-center gap-4 reveal d4">
+        <a href="javascript:void(0)" onclick="showArticle()" class="inline-flex items-center gap-2.5 bg-accent text-surface font-semibold text-sm px-6 py-3 rounded-full hover:shadow-[0_0_30px_#f59e0b44] transition-all duration-300 hover:scale-[1.02]">
+          阅读完整报道
+          <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </a>
+        <span class="font-mono text-[10px] text-muted flex items-center gap-1.5">
+          <i data-lucide="clock" class="w-3 h-3"></i> 28 min ago
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Trending news ranking -->
+  <div class="hidden lg:flex w-[45%] border-l border-border/40 flex-col py-20 pr-10 pl-10">
+    <div class="flex items-center gap-2 mb-6 reveal d2">
+      <i data-lucide="trending-up" class="w-4 h-4 text-accent"></i>
+      <span class="font-mono text-[11px] text-accent tracking-[.2em] uppercase font-bold">实时热搜排名</span>
+      <div class="flex-1 h-px bg-border ml-2"></div>
+    </div>
+
+    <div class="space-y-1 flex-1 reveal d3">
+      <!-- Rank 1 -->
+      <div class="news-row flex items-center gap-4 py-3.5 px-3 rounded-lg cursor-pointer" onclick="showArticle()">
+        <span class="rank-num text-2xl w-8">1</span>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-semibold truncate">GPT-5 发布：推理能力提升 3.7x</p>
+          <p class="font-mono text-[10px] text-muted mt-0.5 flex items-center gap-2">
+            <span class="text-accent">OpenAI</span> · 28 min · <i data-lucide="flame" class="w-3 h-3 text-orange-400 inline"></i> 98
+          </p>
+        </div>
+      </div>
+      <!-- Rank 2 -->
+      <div class="news-row flex items-center gap-4 py-3.5 px-3 rounded-lg cursor-pointer" onclick="showArticle()">
+        <span class="rank-num text-2xl w-8">2</span>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-semibold truncate">DeepSeek-V4 开源：超越 GPT-4o</p>
+          <p class="font-mono text-[10px] text-muted mt-0.5 flex items-center gap-2">
+            <span class="text-cyan">DeepSeek</span> · 1h · <i data-lucide="flame" class="w-3 h-3 text-orange-400 inline"></i> 94
+          </p>
+        </div>
+      </div>
+      <!-- Rank 3 -->
+      <div class="news-row flex items-center gap-4 py-3.5 px-3 rounded-lg cursor-pointer" onclick="showArticle()">
+        <span class="rank-num text-2xl w-8">3</span>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-semibold truncate">Google 发布 Gemini Ultra 2</p>
+          <p class="font-mono text-[10px] text-muted mt-0.5 flex items-center gap-2">
+            <span class="text-blue-400">Google</span> · 2h · <i data-lucide="flame" class="w-3 h-3 text-orange-400 inline"></i> 89
+          </p>
+        </div>
+      </div>
+      <!-- Rank 4 -->
+      <div class="news-row flex items-center gap-4 py-3.5 px-3 rounded-lg cursor-pointer" onclick="showArticle()">
+        <span class="rank-num text-2xl w-8">4</span>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-semibold truncate">Anthropic 完成 $8B 融资，估值 $600 亿</p>
+          <p class="font-mono text-[10px] text-muted mt-0.5 flex items-center gap-2">
+            <span class="text-purple-400">Anthropic</span> · 3h · <i data-lucide="flame" class="w-3 h-3 text-orange-300 inline"></i> 85
+          </p>
+        </div>
+      </div>
+      <!-- Rank 5 -->
+      <div class="news-row flex items-center gap-4 py-3.5 px-3 rounded-lg cursor-pointer" onclick="showArticle()">
+        <span class="rank-num text-2xl w-8">5</span>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-semibold truncate">LangGraph v2 发布：原生多 Agent 协作</p>
+          <p class="font-mono text-[10px] text-muted mt-0.5 flex items-center gap-2">
+            <span class="text-emerald-400">LangChain</span> · 4h · <i data-lucide="flame" class="w-3 h-3 text-orange-300 inline"></i> 78
+          </p>
+        </div>
+      </div>
+      <!-- Rank 6 -->
+      <div class="news-row flex items-center gap-4 py-3.5 px-3 rounded-lg cursor-pointer" onclick="showArticle()">
+        <span class="rank-num text-2xl w-8">6</span>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-semibold truncate">Meta 开源 Llama 4 Scout / Maverick</p>
+          <p class="font-mono text-[10px] text-muted mt-0.5 flex items-center gap-2">
+            <span class="text-blue-300">Meta AI</span> · 5h · <i data-lucide="flame" class="w-3 h-3 text-orange-300 inline"></i> 72
+          </p>
+        </div>
+      </div>
+      <!-- Rank 7 -->
+      <div class="news-row flex items-center gap-4 py-3.5 px-3 rounded-lg cursor-pointer" onclick="showArticle()">
+        <span class="rank-num text-2xl w-8">7</span>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-semibold truncate">EU《AI 法案》正式执行：首批罚单出炉</p>
+          <p class="font-mono text-[10px] text-muted mt-0.5 flex items-center gap-2">
+            <span class="text-rose-400">政策</span> · 6h · <i data-lucide="flame" class="w-3 h-3 text-orange-200 inline"></i> 65
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tags -->
+    <div class="mt-6 pt-5 border-t border-border/50 reveal d5">
+      <div class="overflow-hidden">
+        <div class="flex gap-2" style="animation:marquee 25s linear infinite;width:max-content">
+          <span class="tag text-light/60 text-xs">#LLM <span class="ml-1 text-accent font-mono text-[9px] font-bold">98</span></span>
+          <span class="tag text-light/60 text-xs">#开源模型 <span class="ml-1 text-cyan font-mono text-[9px] font-bold">92</span></span>
+          <span class="tag text-light/60 text-xs">#Agent <span class="ml-1 font-mono text-[9px] font-bold text-purple-400">83</span></span>
+          <span class="tag text-light/60 text-xs">#多模态 <span class="ml-1 font-mono text-[9px] font-bold text-rose-400">79</span></span>
+          <span class="tag text-light/60 text-xs">#Scaling <span class="ml-1 font-mono text-[9px] font-bold text-cyan">76</span></span>
+          <span class="tag text-light/60 text-xs">#具身智能 <span class="ml-1 font-mono text-[9px] font-bold text-teal-400">71</span></span>
+          <span class="tag text-light/60 text-xs">#LLM <span class="ml-1 text-accent font-mono text-[9px] font-bold">98</span></span>
+          <span class="tag text-light/60 text-xs">#开源模型 <span class="ml-1 text-cyan font-mono text-[9px] font-bold">92</span></span>
+          <span class="tag text-light/60 text-xs">#Agent <span class="ml-1 font-mono text-[9px] font-bold text-purple-400">83</span></span>
+          <span class="tag text-light/60 text-xs">#多模态 <span class="ml-1 font-mono text-[9px] font-bold text-rose-400">79</span></span>
+          <span class="tag text-light/60 text-xs">#Scaling <span class="ml-1 font-mono text-[9px] font-bold text-cyan">76</span></span>
+          <span class="tag text-light/60 text-xs">#具身智能 <span class="ml-1 font-mono text-[9px] font-bold text-teal-400">71</span></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ===================== FEED SECTION ===================== -->
+<section id="feeds" class="max-w-[1400px] mx-auto px-6 md:px-10 py-14">
+  <div class="flex items-center gap-3 mb-8 reveal">
+    <i data-lucide="layout-grid" class="w-4 h-4 text-muted"></i>
+    <span class="font-mono text-[11px] text-muted tracking-[.18em] uppercase font-bold">Intelligence Feed</span>
+    <div class="flex-1 h-px bg-border"></div>
+    <span class="font-mono text-[11px] text-muted">今日 <span class="text-accent">1,287</span> 条</span>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+
+    <!-- Card: X / Twitter -->
+    <article class="card p-6 reveal d1 cursor-pointer" onclick="showArticle()">
+      <div class="flex items-center justify-between mb-5">
+        <span class="badge bg-white/5 text-light/60">
+          <svg class="inline w-3 h-3 mr-1 -mt-px" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>X
+        </span>
+        <span class="font-mono text-[10px] text-muted flex items-center gap-1"><i data-lucide="clock" class="w-3 h-3"></i>3h</span>
+      </div>
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-xs font-bold text-white">YL</div>
+        <div>
+          <p class="text-sm font-semibold">Yann LeCun</p>
+          <p class="font-mono text-[10px] text-muted">@ylecun</p>
+        </div>
+      </div>
+      <p class="text-[15px] leading-relaxed text-light/80">"Autoregressive LLMs are hitting a wall. The next breakthrough will come from <span class="text-accent font-semibold">world models</span> that truly understand causality."</p>
+      <div class="mt-5 pt-4 border-t border-border flex gap-5 text-xs text-muted font-mono">
+        <span class="flex items-center gap-1"><i data-lucide="heart" class="w-3 h-3"></i>4.2K</span>
+        <span class="flex items-center gap-1"><i data-lucide="repeat-2" class="w-3 h-3"></i>1.8K</span>
+        <span class="flex items-center gap-1"><i data-lucide="eye" class="w-3 h-3"></i>892K</span>
+      </div>
+    </article>
+
+    <!-- Card: Blog AI Summary -->
+    <article class="card p-6 reveal d2 cursor-pointer" onclick="showArticle()">
+      <div class="flex items-center justify-between mb-5">
+        <span class="badge bg-accent/10 text-accent flex items-center gap-1"><i data-lucide="file-text" class="w-3 h-3"></i>Blog</span>
+        <span class="font-mono text-[10px] text-muted flex items-center gap-1"><i data-lucide="clock" class="w-3 h-3"></i>5h</span>
+      </div>
+      <h3 class="font-display font-bold text-lg leading-snug mb-4">为什么 MoE 架构正在统治 2026 年的 LLM 市场</h3>
+      <div class="mb-3">
+        <span class="font-mono text-[9px] tracking-[.2em] uppercase text-cyan font-bold flex items-center gap-1"><i data-lucide="brain" class="w-3 h-3"></i>AI 提炼 · 3 Core Takeaways</span>
+      </div>
+      <ul class="space-y-3">
+        <li class="flex gap-3 text-sm text-light/60 leading-relaxed"><span class="font-mono text-accent font-bold text-xs mt-0.5">01</span>MoE 同等算力下 4× 参数规模，推理成本↓ 70%</li>
+        <li class="flex gap-3 text-sm text-light/60 leading-relaxed"><span class="font-mono text-accent font-bold text-xs mt-0.5">02</span>DeepSeek-V3 验证稀疏激活的工业级可行性</li>
+        <li class="flex gap-3 text-sm text-light/60 leading-relaxed"><span class="font-mono text-accent font-bold text-xs mt-0.5">03</span>Google 内部已有 256 专家路由模型在测试</li>
+      </ul>
+      <p class="mt-5 pt-4 border-t border-border font-mono text-[10px] text-muted flex items-center gap-1"><i data-lucide="external-link" class="w-3 h-3"></i>via Lilian Weng's Blog</p>
+    </article>
+
+    <!-- Card: Video Summary -->
+    <article class="card p-6 reveal d3 cursor-pointer" onclick="showArticle()">
+      <div class="flex items-center justify-between mb-5">
+        <span class="badge bg-rose-500/10 text-rose-400 flex items-center gap-1"><i data-lucide="play-circle" class="w-3 h-3"></i>Video</span>
+        <span class="font-mono text-[10px] text-muted flex items-center gap-1"><i data-lucide="clock" class="w-3 h-3"></i>8h</span>
+      </div>
+      <div class="relative w-full aspect-video rounded-xl bg-raised border border-border mb-5 flex items-center justify-center group overflow-hidden">
+        <div class="absolute inset-0 bg-gradient-to-br from-amber-900/20 to-cyan-900/10"></div>
+        <div class="relative w-12 h-12 rounded-full bg-white/10 border border-white/20 flex items-center justify-center group-hover:bg-white/20 group-hover:scale-110 transition-all duration-300">
+          <i data-lucide="play" class="w-5 h-5 text-white ml-0.5"></i>
+        </div>
+        <span class="absolute bottom-2 right-2 font-mono text-[10px] bg-black/80 text-light/70 px-2 py-0.5 rounded">23:41</span>
+      </div>
+      <h3 class="font-display font-bold text-base leading-snug mb-2">Karpathy: 从 Tokenizer 到 Agent</h3>
+      <p class="text-sm text-light/50 leading-relaxed">Transformer 推理 · KV-Cache · Speculative Decoding · Tool-Use Agent</p>
+      <div class="mt-4 flex gap-3 font-mono text-[10px] text-muted items-center">
+        <i data-lucide="youtube" class="w-3 h-3 text-red-500"></i><span>312K views</span><span>·</span><span class="text-cyan">AI 已摘要</span>
+      </div>
+    </article>
+
+    <!-- Card: GitHub Trends (spans 2 cols) -->
+    <article id="github" class="card p-6 md:col-span-2 reveal d4">
+      <div class="flex items-center gap-2 mb-6">
+        <i data-lucide="github" class="w-5 h-5 text-light/40"></i>
+        <span class="font-mono text-[11px] tracking-[.18em] uppercase font-bold text-light/40">GitHub 前沿趋势</span>
+      </div>
+      <div class="flex flex-col sm:flex-row gap-8">
+        <div class="flex-shrink-0">
+          <div class="grid gap-[3px]" style="grid-template-columns:repeat(20,10px);grid-template-rows:repeat(7,10px)" id="heatmap"></div>
+        </div>
+        <div class="flex-1 space-y-3">
+          <div class="flex items-center gap-4 p-3.5 rounded-xl bg-surface border border-border hover:border-accent/30 transition-colors">
+            <span class="font-mono text-accent font-bold text-sm">01</span>
+            <div class="flex-1 min-w-0">
+              <p class="font-display font-bold text-sm truncate">langchain-ai/langgraph</p>
+              <p class="font-mono text-[10px] text-muted mt-0.5">Multi-agent orchestration · ⭐ 34.2K</p>
+            </div>
+            <span class="font-mono text-xs text-accent flex items-center gap-1"><i data-lucide="trending-up" class="w-3 h-3"></i>+1,420</span>
+          </div>
+          <div class="flex items-center gap-4 p-3.5 rounded-xl bg-surface border border-border hover:border-cyan/30 transition-colors">
+            <span class="font-mono text-cyan font-bold text-sm">02</span>
+            <div class="flex-1 min-w-0">
+              <p class="font-display font-bold text-sm truncate">meta-llama/llama-agentic</p>
+              <p class="font-mono text-[10px] text-muted mt-0.5">Meta Agent 框架 · ⭐ 28.7K</p>
+            </div>
+            <span class="font-mono text-xs text-cyan flex items-center gap-1"><i data-lucide="trending-up" class="w-3 h-3"></i>+980</span>
+          </div>
+          <div class="flex items-center gap-4 p-3.5 rounded-xl bg-surface border border-border hover:border-purple-500/30 transition-colors">
+            <span class="font-mono text-purple-400 font-bold text-sm">03</span>
+            <div class="flex-1 min-w-0">
+              <p class="font-display font-bold text-sm truncate">anthropics/claude-code</p>
+              <p class="font-mono text-[10px] text-muted mt-0.5">Agentic coding tool · ⭐ 22.1K</p>
+            </div>
+            <span class="font-mono text-xs text-purple-400 flex items-center gap-1"><i data-lucide="trending-up" class="w-3 h-3"></i>+756</span>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Card: Pro CTA -->
+    <article id="curated" class="card reveal d5 cursor-pointer relative overflow-hidden group" onclick="openModal()">
+      <div class="absolute inset-0 bg-gradient-to-br from-accent/5 via-transparent to-cyan/5 group-hover:from-accent/10 group-hover:to-cyan/10 transition-all duration-500"></div>
+      <div class="relative p-6">
+        <span class="font-mono text-[9px] tracking-[.25em] uppercase font-bold text-accent flex items-center gap-1"><i data-lucide="crown" class="w-3 h-3"></i>Pro</span>
+        <h3 class="font-display font-extrabold text-xl leading-tight mt-3 mb-4">解锁深度研报<br/>与私人 AI 简报</h3>
+        <ul class="space-y-2 mb-6">
+          <li class="flex items-center gap-2 text-xs text-light/50"><i data-lucide="file-check" class="w-3.5 h-3.5 text-accent"></i>每日深度研报 PDF</li>
+          <li class="flex items-center gap-2 text-xs text-light/50"><i data-lucide="mail" class="w-3.5 h-3.5 text-accent"></i>个性化 AI 简报推送</li>
+          <li class="flex items-center gap-2 text-xs text-light/50"><i data-lucide="message-circle" class="w-3.5 h-3.5 text-accent"></i>无限制 AI 问答与溯源</li>
+        </ul>
+        <button class="w-full py-3 rounded-xl bg-gradient-to-r from-accent to-amber-500 text-surface font-bold text-sm hover:shadow-[0_0_30px_#f59e0b44] transition-all duration-300 flex items-center justify-center gap-2">
+          升级 Pro <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer class="max-w-[1400px] mx-auto px-6 md:px-10 py-8 border-t border-border">
+  <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+    <span class="font-mono text-[10px] text-muted tracking-wider">© 2026 AI Pulse · Built for the AGI era</span>
+    <span class="font-mono text-[10px] text-muted">Data refreshed every 120s · <span class="text-cyan">1,287</span> sources</span>
+  </div>
+</footer>
+
+<!-- ===================== BOTTOM SHEET (The Verge style) ===================== -->
+<div id="bottom-sheet" class="fixed bottom-0 left-0 right-0 z-50 hidden">
+  <div class="bottom-sheet border-t border-accent/30" style="background:linear-gradient(135deg,#131316 0%,#1a1510 100%)">
+    <div class="max-w-3xl mx-auto px-6 py-6 text-center relative">
+      <button onclick="closeSheet()" class="absolute top-4 right-4 text-muted hover:text-light transition-colors">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+      <h3 class="font-display font-bold text-xl mb-1.5">继续免费阅读完整内容</h3>
+      <p class="text-sm text-muted mb-5">创建账户即可阅读全文，或升级订阅获取无限访问</p>
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+        <button class="w-full sm:w-auto px-8 py-3 bg-accent text-surface font-bold text-sm rounded-full hover:shadow-[0_0_30px_#f59e0b44] transition-all flex items-center justify-center gap-2">
+          <i data-lucide="user-plus" class="w-4 h-4"></i> 创建免费账户
+        </button>
+        <button onclick="openModal()" class="w-full sm:w-auto px-8 py-3 border border-border text-light text-sm font-semibold rounded-full hover:border-light/30 transition-colors flex items-center justify-center gap-2">
+          <i data-lucide="crown" class="w-4 h-4 text-accent"></i> 成为 Pro 订阅者
+        </button>
+      </div>
+      <p class="font-mono text-[10px] text-muted mt-4">已有账户？<a href="javascript:void(0)" onclick="openModal()" class="text-accent underline underline-offset-2">登录</a> · 查看<a href="javascript:void(0)" class="text-accent underline underline-offset-2">订阅权益</a></p>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== LOGIN MODAL ===================== -->
+<div id="modal-overlay" class="fixed inset-0 z-[60] flex items-center justify-center p-4 hidden" onclick="handleOverlayClick(event)">
+  <div class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
+  <div id="modal-card" class="relative z-10 w-full max-w-sm rounded-2xl border border-border bg-raised p-8" style="animation:reveal .4s cubic-bezier(.16,1,.3,1) both">
+    <button onclick="closeModal()" class="absolute top-4 right-4 text-muted hover:text-light transition-colors">
+      <i data-lucide="x" class="w-5 h-5"></i>
+    </button>
+    <div class="text-center mb-8">
+      <div class="w-12 h-12 mx-auto mb-4 rounded-xl bg-gradient-to-br from-accent to-amber-500 flex items-center justify-center">
+        <i data-lucide="zap" class="w-6 h-6 text-surface"></i>
+      </div>
+      <h3 class="font-display font-bold text-xl mb-1">连接您的账户</h3>
+      <p class="text-sm text-muted">登录解锁 AI Pulse 完整体验</p>
+    </div>
+    <div class="space-y-3">
+      <button class="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl border border-border bg-surface text-sm font-semibold hover:border-light/20 transition-colors">
+        <i data-lucide="github" class="w-5 h-5"></i>GitHub 登录
+      </button>
+      <button class="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl border border-border bg-surface text-sm font-semibold hover:border-light/20 transition-colors">
+        <svg class="w-5 h-5" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 01-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
+        Google 登录
+      </button>
+    </div>
+    <p class="text-center font-mono text-[10px] text-muted mt-6">登录即同意服务条款与隐私政策</p>
+  </div>
+</div>
+
+<!-- ===================== JAVASCRIPT ===================== -->
+<script>
+/* === Initialize Lucide icons === */
+lucide.createIcons();
+
+/* === Modal === */
+const modalOverlay=document.getElementById('modal-overlay');
+function openModal(){modalOverlay.classList.remove('hidden');document.body.style.overflow='hidden'}
+function closeModal(){modalOverlay.classList.add('hidden');document.body.style.overflow=''}
+function handleOverlayClick(e){if(!document.getElementById('modal-card').contains(e.target))closeModal()}
+
+/* === Bottom Sheet — shows when clicking any news === */
+const sheet=document.getElementById('bottom-sheet');
+let sheetTimer=null;
+function showArticle(){
+  // Simulate reading, then show the bottom sheet after 1.5s
+  if(sheetTimer)clearTimeout(sheetTimer);
+  sheetTimer=setTimeout(()=>{sheet.classList.remove('hidden');lucide.createIcons()},1200);
+}
+function closeSheet(){sheet.classList.add('hidden')}
+
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal();closeSheet()}});
+
+/* === Heatmap === */
+(function(){
+  const c=document.getElementById('heatmap');
+  const lvl=['#1a1a1f','#0a3622','#166534','#22c55e','#4ade80'];
+  for(let i=0;i<140;i++){
+    const d=document.createElement('div');const r=Math.random();
+    d.className='hm';d.style.background=lvl[r<.35?0:r<.55?1:r<.75?2:r<.9?3:4];
+    c.appendChild(d);
+  }
+})();
+
+/* === Neural Network Canvas Animation === */
+(function(){
+  const canvas=document.getElementById('neuro-canvas');
+  const ctx=canvas.getContext('2d');
+  let w,h,nodes=[],mouse={x:-9999,y:-9999};
+  const NODE_COUNT=80,CONNECT_DIST=150,MOUSE_DIST=200;
+
+  function resize(){
+    const rect=canvas.parentElement.getBoundingClientRect();
+    w=canvas.width=rect.width;h=canvas.height=rect.height;
+  }
+  window.addEventListener('resize',resize);resize();
+
+  // Create nodes
+  for(let i=0;i<NODE_COUNT;i++){
+    nodes.push({
+      x:Math.random()*w,y:Math.random()*h,
+      vx:(Math.random()-.5)*.4,vy:(Math.random()-.5)*.4,
+      r:Math.random()*2+1,
+      pulse:Math.random()*Math.PI*2,
+      bright:Math.random()>.7  // some nodes are brighter "active" nodes
+    });
+  }
+
+  canvas.parentElement.addEventListener('mousemove',e=>{
+    const rect=canvas.getBoundingClientRect();
+    mouse.x=e.clientX-rect.left;mouse.y=e.clientY-rect.top;
+  });
+  canvas.parentElement.addEventListener('mouseleave',()=>{mouse.x=-9999;mouse.y=-9999});
+
+  function draw(){
+    ctx.clearRect(0,0,w,h);
+
+    // Update and draw connections
+    for(let i=0;i<nodes.length;i++){
+      const a=nodes[i];
+      a.x+=a.vx;a.y+=a.vy;
+      a.pulse+=.02;
+      if(a.x<0||a.x>w)a.vx*=-1;
+      if(a.y<0||a.y>h)a.vy*=-1;
+
+      // Mouse attraction
+      const dmx=mouse.x-a.x,dmy=mouse.y-a.y;
+      const dm=Math.sqrt(dmx*dmx+dmy*dmy);
+      if(dm<MOUSE_DIST){
+        a.vx+=dmx*0.00005;a.vy+=dmy*0.00005;
+      }
+
+      for(let j=i+1;j<nodes.length;j++){
+        const b=nodes[j];
+        const dx=a.x-b.x,dy=a.y-b.y;
+        const dist=Math.sqrt(dx*dx+dy*dy);
+        if(dist<CONNECT_DIST){
+          const alpha=(1-dist/CONNECT_DIST)*0.15;
+          // Pulse effect on connections
+          const pulseAlpha=alpha*(0.5+0.5*Math.sin(a.pulse));
+          ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
+          // Use accent color for bright-to-bright connections
+          if(a.bright&&b.bright){
+            ctx.strokeStyle=`rgba(245,158,11,${pulseAlpha*1.5})`;
+          }else{
+            ctx.strokeStyle=`rgba(100,100,110,${pulseAlpha})`;
+          }
+          ctx.lineWidth=0.6;ctx.stroke();
+        }
+      }
+    }
+
+    // Draw nodes
+    for(const n of nodes){
+      const glow=0.3+0.3*Math.sin(n.pulse);
+      if(n.bright){
+        // Bright node with glow
+        ctx.beginPath();ctx.arc(n.x,n.y,n.r*2.5,0,Math.PI*2);
+        ctx.fillStyle=`rgba(245,158,11,${glow*0.15})`;ctx.fill();
+        ctx.beginPath();ctx.arc(n.x,n.y,n.r,0,Math.PI*2);
+        ctx.fillStyle=`rgba(245,158,11,${0.5+glow*0.5})`;ctx.fill();
+      }else{
+        ctx.beginPath();ctx.arc(n.x,n.y,n.r,0,Math.PI*2);
+        ctx.fillStyle=`rgba(130,130,140,${0.2+glow*0.3})`;ctx.fill();
+      }
+    }
+
+    // Occasional data pulse traveling along a connection
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+</script>
+</body>
+</html>

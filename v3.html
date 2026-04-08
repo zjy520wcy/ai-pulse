@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>AI Pulse</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Manrope:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet"/>
+<script>tailwind.config={theme:{extend:{fontFamily:{display:['Syne','sans-serif'],body:['Manrope','sans-serif'],mono:['JetBrains Mono','monospace']},colors:{surface:'#07070a',raised:'#111114',subtle:'#1a1a1f',border:'#252529',accent:'#f59e0b',cyan:'#06b6d4',muted:'#62626b',light:'#e4e4e7'}}}};</script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Manrope',sans-serif;background:#07070a;color:#e4e4e7;overflow-x:hidden}
+::selection{background:#f59e0b33;color:#f59e0b}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-thumb{background:#252529;border-radius:2px}
+body::before{content:'';position:fixed;inset:0;z-index:9999;pointer-events:none;opacity:.03;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+@keyframes reveal{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+@keyframes marquee{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+@keyframes slide-up{from{opacity:0;transform:translateY(100%)}to{opacity:1;transform:translateY(0)}}
+.reveal{animation:reveal .6s cubic-bezier(.16,1,.3,1) both}
+.d1{animation-delay:.08s}.d2{animation-delay:.16s}.d3{animation-delay:.24s}.d4{animation-delay:.32s}.d5{animation-delay:.4s}
+.card{background:#111114;border:1px solid #252529;border-radius:16px;transition:all .35s;overflow:hidden}
+.card:hover{border-color:#f59e0b33;transform:translateY(-3px);box-shadow:0 20px 40px -10px rgba(0,0,0,.5)}
+.tag{border:1px solid #252529;border-radius:999px;padding:4px 12px;font-size:12px;transition:all .3s;cursor:pointer;white-space:nowrap}
+.tag:hover{border-color:#06b6d4;color:#06b6d4}
+.nav-item{position:relative;transition:color .2s;cursor:pointer}
+.nav-item::after{content:'';position:absolute;bottom:-2px;left:0;right:0;height:2px;background:#f59e0b;transform:scaleX(0);transition:transform .25s}
+.nav-item:hover::after,.nav-item.active::after{transform:scaleX(1)}
+.nav-item:hover,.nav-item.active{color:#e4e4e7}
+#neuro-canvas{position:absolute;inset:0;z-index:0}
+.rank-num{font-family:'Syne';font-weight:800;background:linear-gradient(135deg,#f59e0b,#f97316);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
+.bottom-sheet{animation:slide-up .5s cubic-bezier(.16,1,.3,1) both}
+.news-row{transition:all .2s;border-left:2px solid transparent}.news-row:hover{background:#111114;border-left-color:#f59e0b;padding-left:14px}
+.page{display:none}.page.active{display:block}
+.src-row{transition:all .2s}.src-row:hover{background:#111114;border-color:#f59e0b33}
+.cur-item{transition:all .2s;cursor:pointer;border-left:2px solid transparent;padding:6px 10px}
+.cur-item:hover,.cur-item.act{border-left-color:#f59e0b;background:#111114}
+.gh-card{background:#111114;border:1px solid #252529;border-radius:16px;padding:20px;transition:all .3s}
+.gh-card:hover{border-color:#f59e0b33;transform:translateY(-2px)}
+.filter-pill{background:#111114;border:1px solid #252529;border-radius:999px;padding:6px 16px;font-size:12px;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:6px}
+.filter-pill:hover{border-color:#62626b}
+.src-side-item{padding:10px 12px;border-radius:10px;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:10px}
+.src-side-item:hover,.src-side-item.act{background:#111114}
+.src-side-item.act{border-left:2px solid #f59e0b}
+.pg-btn{width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid #252529;font-size:13px;font-family:'JetBrains Mono',monospace;transition:all .2s;cursor:pointer}
+.pg-btn:hover,.pg-btn.act{border-color:#f59e0b;color:#f59e0b}
+.pg-btn.act{background:#f59e0b22}
+.adv-filter{max-height:0;overflow:hidden;transition:max-height .3s ease}
+.adv-filter.open{max-height:300px}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="fixed top-0 left-0 right-0 z-40 border-b border-border/60" style="background:rgba(7,7,10,.82);backdrop-filter:blur(20px)">
+<div class="max-w-[1400px] mx-auto px-6 md:px-10 flex items-center justify-between h-14">
+  <div class="flex items-center gap-2.5 cursor-pointer" onclick="go('news')"><div class="w-7 h-7 bg-accent rounded-lg flex items-center justify-center"><i data-lucide="zap" class="w-3.5 h-3.5 text-surface"></i></div><span class="font-display font-bold text-[15px]">AI Pulse</span></div>
+  <div class="hidden md:flex items-center gap-8 text-[13px] text-muted font-medium" id="nav-links">
+    <a data-p="news" class="nav-item active flex items-center gap-1.5"><i data-lucide="newspaper" class="w-3.5 h-3.5"></i>新闻</a>
+    <a data-p="feeds" class="nav-item flex items-center gap-1.5"><i data-lucide="rss" class="w-3.5 h-3.5"></i>订阅源</a>
+    <a data-p="github" class="nav-item flex items-center gap-1.5"><i data-lucide="trending-up" class="w-3.5 h-3.5"></i>GitHub 趋势</a>
+    <a data-p="curated" class="nav-item flex items-center gap-1.5"><i data-lucide="crown" class="w-3.5 h-3.5 text-amber-400"></i>精选推送<span class="ml-1 text-[9px] font-mono font-bold bg-gradient-to-r from-amber-500 to-orange-500 text-surface px-1.5 py-0.5 rounded-full">PRO</span></a>
+  </div>
+  <div class="flex items-center gap-4">
+    <button onclick="openSearch()" class="hidden sm:flex items-center gap-2 text-xs text-muted bg-subtle border border-border rounded-lg px-3 py-1.5 hover:border-muted transition-colors"><i data-lucide="search" class="w-3.5 h-3.5"></i><span>搜索</span><kbd class="ml-2 font-mono text-[10px] text-muted/60 bg-surface px-1.5 py-0.5 rounded border border-border">⌘K</kbd></button>
+    <div class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-accent animate-pulse"></span><span class="text-[11px] font-semibold text-accent">LIVE</span></div>
+  </div>
+</div>
+</nav>
+
+<!-- ========== PAGE: NEWS ========== -->
+<div id="p-news" class="page active">
+<header class="relative min-h-[92vh] pt-14 flex overflow-hidden">
+  <div class="relative w-full lg:w-[55%] flex flex-col justify-center px-6 md:px-10 lg:px-16 py-16">
+    <canvas id="neuro-canvas"></canvas>
+    <div class="absolute top-[10%] left-[20%] w-[500px] h-[500px] rounded-full opacity-[.06] pointer-events-none" style="background:radial-gradient(circle,#f59e0b,transparent 65%)"></div>
+    <div class="absolute bottom-[5%] left-[5%] w-[350px] h-[350px] rounded-full opacity-[.04] pointer-events-none" style="background:radial-gradient(circle,#06b6d4,transparent 65%)"></div>
+    <div class="relative z-10 max-w-xl">
+      <p class="font-mono text-[11px] text-accent tracking-[.25em] uppercase mb-5 reveal d1 flex items-center gap-2"><i data-lucide="radio" class="w-3.5 h-3.5"></i> Breaking · 核爆级资讯</p>
+      <h1 class="font-display font-extrabold text-[clamp(2rem,5.5vw,4.5rem)] leading-[1.08] tracking-tight mb-6 reveal d2">GPT-5 正式发布<br/><span class="text-accent">原生多模态.</span><br/><span class="text-muted">百万级上下文.</span></h1>
+      <div class="space-y-2 mb-8 reveal d3">
+        <div class="flex items-center gap-3 text-sm text-light/70"><i data-lucide="check-circle-2" class="w-4 h-4 text-accent flex-shrink-0"></i>推理能力提升 <strong class="text-light font-semibold ml-1">3.7 倍</strong></div>
+        <div class="flex items-center gap-3 text-sm text-light/70"><i data-lucide="check-circle-2" class="w-4 h-4 text-accent flex-shrink-0"></i><strong class="text-light font-semibold">128 万</strong> Token 上下文</div>
+        <div class="flex items-center gap-3 text-sm text-light/70"><i data-lucide="check-circle-2" class="w-4 h-4 text-accent flex-shrink-0"></i>API 定价降低 <strong class="text-light font-semibold ml-1">60%</strong></div>
+      </div>
+      <div class="flex items-center gap-4 reveal d4">
+        <a href="javascript:void(0)" onclick="showArticle()" class="inline-flex items-center gap-2 bg-accent text-surface font-semibold text-sm px-6 py-3 rounded-full hover:shadow-[0_0_30px_#f59e0b44] transition-all hover:scale-[1.02]">阅读完整报道 <i data-lucide="arrow-right" class="w-4 h-4"></i></a>
+        <span class="font-mono text-[10px] text-muted flex items-center gap-1"><i data-lucide="clock" class="w-3 h-3"></i>28 min ago</span>
+      </div>
+    </div>
+  </div>
+  <div class="hidden lg:flex w-[45%] border-l border-border/40 flex-col py-20 pr-10 pl-10">
+    <div class="flex items-center gap-2 mb-6 reveal d2"><i data-lucide="trending-up" class="w-4 h-4 text-accent"></i><span class="font-mono text-[11px] text-accent tracking-[.2em] uppercase font-bold">实时热搜</span><div class="flex-1 h-px bg-border ml-2"></div></div>
+    <div class="space-y-1 flex-1 reveal d3">
+      <div class="news-row flex items-center gap-4 py-3 px-3 rounded-lg cursor-pointer" onclick="showArticle()"><span class="rank-num text-2xl w-8">1</span><div class="flex-1 min-w-0"><p class="text-sm font-semibold truncate">GPT-5 发布：推理 3.7x</p><p class="font-mono text-[10px] text-muted mt-0.5"><span class="text-accent">OpenAI</span> · 28min</p></div></div>
+      <div class="news-row flex items-center gap-4 py-3 px-3 rounded-lg cursor-pointer" onclick="showArticle()"><span class="rank-num text-2xl w-8">2</span><div class="flex-1 min-w-0"><p class="text-sm font-semibold truncate">DeepSeek-V4 开源超越 GPT-4o</p><p class="font-mono text-[10px] text-muted mt-0.5"><span class="text-cyan">DeepSeek</span> · 1h</p></div></div>
+      <div class="news-row flex items-center gap-4 py-3 px-3 rounded-lg cursor-pointer" onclick="showArticle()"><span class="rank-num text-2xl w-8">3</span><div class="flex-1 min-w-0"><p class="text-sm font-semibold truncate">Google Gemini Ultra 2</p><p class="font-mono text-[10px] text-muted mt-0.5"><span class="text-blue-400">Google</span> · 2h</p></div></div>
+      <div class="news-row flex items-center gap-4 py-3 px-3 rounded-lg cursor-pointer" onclick="showArticle()"><span class="rank-num text-2xl w-8">4</span><div class="flex-1 min-w-0"><p class="text-sm font-semibold truncate">Anthropic $8B 融资 $600亿估值</p><p class="font-mono text-[10px] text-muted mt-0.5"><span class="text-purple-400">Anthropic</span> · 3h</p></div></div>
+      <div class="news-row flex items-center gap-4 py-3 px-3 rounded-lg cursor-pointer" onclick="showArticle()"><span class="rank-num text-2xl w-8">5</span><div class="flex-1 min-w-0"><p class="text-sm font-semibold truncate">LangGraph v2 多Agent协作</p><p class="font-mono text-[10px] text-muted mt-0.5"><span class="text-emerald-400">LangChain</span> · 4h</p></div></div>
+      <div class="news-row flex items-center gap-4 py-3 px-3 rounded-lg cursor-pointer" onclick="showArticle()"><span class="rank-num text-2xl w-8">6</span><div class="flex-1 min-w-0"><p class="text-sm font-semibold truncate">Llama 4 Scout/Maverick 开源</p><p class="font-mono text-[10px] text-muted mt-0.5"><span class="text-blue-300">Meta</span> · 5h</p></div></div>
+      <div class="news-row flex items-center gap-4 py-3 px-3 rounded-lg cursor-pointer" onclick="showArticle()"><span class="rank-num text-2xl w-8">7</span><div class="flex-1 min-w-0"><p class="text-sm font-semibold truncate">EU AI法案首批罚单</p><p class="font-mono text-[10px] text-muted mt-0.5"><span class="text-rose-400">政策</span> · 6h</p></div></div>
+    </div>
+    <div class="mt-4 pt-4 border-t border-border/50 reveal d5"><div class="overflow-hidden"><div class="flex gap-2" style="animation:marquee 25s linear infinite;width:max-content"><span class="tag text-light/60 text-xs">#LLM</span><span class="tag text-light/60 text-xs">#开源模型</span><span class="tag text-light/60 text-xs">#Agent</span><span class="tag text-light/60 text-xs">#多模态</span><span class="tag text-light/60 text-xs">#Scaling</span><span class="tag text-light/60 text-xs">#LLM</span><span class="tag text-light/60 text-xs">#开源模型</span><span class="tag text-light/60 text-xs">#Agent</span><span class="tag text-light/60 text-xs">#多模态</span><span class="tag text-light/60 text-xs">#Scaling</span></div></div></div>
+  </div>
+</header>
+<!-- News Feed -->
+<section class="max-w-[1400px] mx-auto px-6 md:px-10 py-14">
+  <!-- Header + filter pills -->
+  <div class="flex flex-wrap items-center gap-4 mb-4">
+    <h2 class="font-display font-extrabold text-2xl">文章</h2>
+    <div class="flex flex-wrap gap-2 ml-auto">
+      <span class="filter-pill text-muted"><i data-lucide="calendar" class="w-3.5 h-3.5"></i>过去 1 周内 <i data-lucide="chevron-down" class="w-3 h-3"></i></span>
+      <span class="filter-pill text-muted"><i data-lucide="globe" class="w-3.5 h-3.5"></i>语言不限 <i data-lucide="chevron-down" class="w-3 h-3"></i></span>
+      <span class="filter-pill text-muted"><i data-lucide="layers" class="w-3.5 h-3.5"></i>全部分类 <i data-lucide="chevron-down" class="w-3 h-3"></i></span>
+      <span class="filter-pill text-muted"><i data-lucide="arrow-up-down" class="w-3.5 h-3.5"></i>默认排序 <i data-lucide="chevron-down" class="w-3 h-3"></i></span>
+    </div>
+  </div>
+  <!-- Advanced filters toggle -->
+  <button onclick="toggleAdvFilter()" class="flex items-center gap-2 text-xs text-muted bg-raised border border-border rounded-lg px-3 py-1.5 mb-4 hover:border-muted transition-colors"><i data-lucide="settings-2" class="w-3.5 h-3.5"></i>高级筛选 <i data-lucide="chevron-down" class="w-3 h-3" id="adv-chevron"></i></button>
+  <div id="adv-filter" class="adv-filter mb-4">
+    <div class="bg-raised border border-border rounded-xl p-5 grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div><p class="text-xs text-muted font-semibold mb-2">关键词搜索</p><div class="flex items-center gap-2 bg-surface border border-border rounded-lg px-3 py-2"><i data-lucide="search" class="w-3.5 h-3.5 text-muted"></i><input type="text" placeholder="输入关键词进行搜索..." class="bg-transparent text-sm outline-none flex-1 text-light placeholder-muted"/></div></div>
+      <div><p class="text-xs text-muted font-semibold mb-2">指定订阅源</p><select class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-muted outline-none"><option>全部订阅源</option><option>Latent Space</option><option>腾讯科技</option><option>OpenAI Blog</option></select></div>
+      <div><p class="text-xs text-muted font-semibold mb-2">内容筛选</p><label class="flex items-center gap-2 text-xs text-light/60 cursor-pointer"><input type="checkbox" class="accent-accent rounded"/> 仅显示精选内容</label><p class="text-[10px] text-muted mt-1">精选内容经过 AI 和专家双重筛选，品质更优</p></div>
+      <div><p class="text-xs text-muted font-semibold mb-2">AI 评分筛选</p><select class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-muted outline-none"><option>全部评分</option><option>90+</option><option>80+</option><option>70+</option></select><p class="text-[10px] text-cyan mt-1">基于 AI 智能评分的内容质量筛选</p></div>
+    </div>
+  </div>
+  <!-- Main: sidebar + articles -->
+  <div class="flex gap-6">
+    <!-- Left sidebar: sources -->
+    <aside class="hidden lg:block w-56 flex-shrink-0 sticky top-16 self-start max-h-[calc(100vh-80px)] overflow-y-auto pr-2">
+      <p class="font-semibold text-sm mb-3">订阅源</p>
+      <div class="src-side-item act gap-3 mb-1" onclick="filterSrc(this,'all')"><i data-lucide="list" class="w-4 h-4 text-muted flex-shrink-0"></i><span class="text-sm font-semibold">全部</span></div>
+      <div class="src-side-item gap-3 mb-1" onclick="filterSrc(this,'latent')"><div class="w-7 h-7 rounded-lg bg-gradient-to-br from-pink-500 to-rose-600 flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0">LS</div><div class="min-w-0"><p class="text-xs font-semibold truncate">Latent Space</p><div class="flex items-center gap-1 mt-0.5"><span class="text-[9px] font-mono bg-rose-500/20 text-rose-400 px-1.5 rounded">英文</span><span class="text-[9px] text-muted">· 77 篇</span></div></div></div>
+      <div class="src-side-item gap-3 mb-1" onclick="filterSrc(this,'tencent')"><div class="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0">腾</div><div class="min-w-0"><p class="text-xs font-semibold truncate">腾讯科技</p><div class="flex items-center gap-1 mt-0.5"><span class="text-[9px] font-mono bg-cyan-500/20 text-cyan px-1.5 rounded">中文</span><span class="text-[9px] text-muted">· 137 篇</span></div></div></div>
+      <div class="src-side-item gap-3 mb-1" onclick="filterSrc(this,'deepmind')"><div class="w-7 h-7 rounded-lg bg-gradient-to-br from-cyan-500 to-teal-600 flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0">DM</div><div class="min-w-0"><p class="text-xs font-semibold truncate">Google DeepMind</p><div class="flex items-center gap-1 mt-0.5"><span class="text-[9px] font-mono bg-rose-500/20 text-rose-400 px-1.5 rounded">英文</span><span class="text-[9px] text-muted">· 10 篇</span></div></div></div>
+      <div class="src-side-item gap-3 mb-1" onclick="filterSrc(this,'aliyun')"><div class="w-7 h-7 rounded-lg bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0">阿</div><div class="min-w-0"><p class="text-xs font-semibold truncate">阿里云开发者</p><div class="flex items-center gap-1 mt-0.5"><span class="text-[9px] font-mono bg-cyan-500/20 text-cyan px-1.5 rounded">中文</span><span class="text-[9px] text-muted">· 59 篇</span></div></div></div>
+      <div class="src-side-item gap-3 mb-1" onclick="filterSrc(this,'cursor')"><div class="w-7 h-7 rounded-lg bg-gradient-to-br from-violet-500 to-purple-700 flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0">C</div><div class="min-w-0"><p class="text-xs font-semibold truncate">Cursor Blog</p><div class="flex items-center gap-1 mt-0.5"><span class="text-[9px] font-mono bg-rose-500/20 text-rose-400 px-1.5 rounded">英文</span><span class="text-[9px] text-muted">· 23 篇</span></div></div></div>
+      <div class="src-side-item gap-3 mb-1" onclick="filterSrc(this,'tw93')"><div class="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-500 to-yellow-600 flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0">T</div><div class="min-w-0"><p class="text-xs font-semibold truncate">Tw93 Blog</p><div class="flex items-center gap-1 mt-0.5"><span class="text-[9px] font-mono bg-cyan-500/20 text-cyan px-1.5 rounded">中文</span><span class="text-[9px] text-muted">· 7 篇</span></div></div></div>
+      <div class="src-side-item gap-3 mb-1" onclick="filterSrc(this,'txtech')"><div class="w-7 h-7 rounded-lg bg-gradient-to-br from-green-500 to-emerald-700 flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0">腾</div><div class="min-w-0"><p class="text-xs font-semibold truncate">腾讯技术工程</p><div class="flex items-center gap-1 mt-0.5"><span class="text-[9px] font-mono bg-cyan-500/20 text-cyan px-1.5 rounded">中文</span><span class="text-[9px] text-muted">· 28 篇</span></div></div></div>
+    </aside>
+    <!-- Right: article list -->
+    <div class="flex-1 min-w-0 space-y-5">
+      <!-- Article 1 -->
+      <article class="card flex flex-col sm:flex-row cursor-pointer group" onclick="showArticle()">
+        <div class="sm:w-48 aspect-[16/9] sm:aspect-auto relative overflow-hidden flex-shrink-0"><div class="absolute inset-0 bg-gradient-to-br from-amber-600/80 to-orange-900/80 group-hover:scale-105 transition-transform duration-500"></div><span class="absolute inset-0 flex items-center justify-center font-display font-extrabold text-xl text-white/90">GPT-5</span><span class="absolute top-2 left-2 font-mono text-[9px] font-bold bg-black/60 text-accent px-1.5 py-0.5 rounded">HOT</span></div>
+        <div class="p-4 flex-1 min-w-0"><h3 class="font-display font-bold text-[15px] leading-snug mb-1 group-hover:text-accent transition-colors">GPT-5 正式发布：原生多模态，推理提升 3.7x</h3><div class="flex items-center gap-2 text-[11px] text-muted mb-2"><span class="text-accent font-semibold">OpenAI Blog</span><span>·</span><span>28 min</span><span>·</span><span>3200 字</span><span>·</span><span class="text-accent">⭐ 98</span><span class="text-amber-400">★★★★★</span></div><p class="text-xs text-light/50 leading-relaxed line-clamp-2">OpenAI 正式发布 GPT-5，主打原生多模态与 128 万 Token 上下文窗口。推理能力提升 3.7 倍，MMLU-Pro 达到 92.4%，API 价格降低 60%。</p><div class="flex items-center gap-2 mt-2 flex-wrap"><span class="tag text-[9px] py-0.5 px-2">人工智能</span><span class="tag text-[9px] py-0.5 px-2 text-rose-400 border-rose-400/30">英文</span><span class="tag text-[9px] py-0.5 px-2">LLM</span><span class="tag text-[9px] py-0.5 px-2">OpenAI</span></div></div>
+      </article>
+      <!-- Article 2 -->
+      <article class="card flex flex-col sm:flex-row cursor-pointer group" onclick="showArticle()">
+        <div class="sm:w-48 aspect-[16/9] sm:aspect-auto relative overflow-hidden flex-shrink-0"><div class="absolute inset-0 bg-gradient-to-br from-cyan-700/80 to-blue-900/80 group-hover:scale-105 transition-transform duration-500"></div><span class="absolute inset-0 flex items-center justify-center font-display font-extrabold text-xl text-white/90">DeepSeek V4</span></div>
+        <div class="p-4 flex-1 min-w-0"><h3 class="font-display font-bold text-[15px] leading-snug mb-1 group-hover:text-accent transition-colors">DeepSeek-V4 开源：全面超越 GPT-4o</h3><div class="flex items-center gap-2 text-[11px] text-muted mb-2"><span class="text-cyan font-semibold">DeepSeek</span><span>·</span><span>1h</span><span>·</span><span>2100 字</span><span>·</span><span class="text-accent">⭐ 94</span><span class="text-amber-400">★★★★★</span></div><p class="text-xs text-light/50 leading-relaxed line-clamp-2">DeepSeek 发布 V4 系列开源模型，在多项基准测试中全面超越 GPT-4o。支持 MoE 架构，推理成本大幅降低。</p><div class="flex items-center gap-2 mt-2 flex-wrap"><span class="tag text-[9px] py-0.5 px-2">人工智能</span><span class="tag text-[9px] py-0.5 px-2 text-cyan border-cyan/30">中文</span><span class="tag text-[9px] py-0.5 px-2">开源模型</span></div></div>
+      </article>
+      <!-- Article 3 -->
+      <article class="card flex flex-col sm:flex-row cursor-pointer group" onclick="showArticle()">
+        <div class="sm:w-48 aspect-[16/9] sm:aspect-auto relative overflow-hidden flex-shrink-0"><div class="absolute inset-0 bg-gradient-to-br from-blue-600/80 to-indigo-900/80 group-hover:scale-105 transition-transform duration-500"></div><span class="absolute inset-0 flex items-center justify-center font-display font-extrabold text-xl text-white/90">Gemini Ultra 2</span></div>
+        <div class="p-4 flex-1 min-w-0"><h3 class="font-display font-bold text-[15px] leading-snug mb-1 group-hover:text-accent transition-colors">Google 发布 Gemini Ultra 2：多模态推理新标杆</h3><div class="flex items-center gap-2 text-[11px] text-muted mb-2"><span class="text-blue-400 font-semibold">Google DeepMind</span><span>·</span><span>2h</span><span>·</span><span>1800 字</span><span>·</span><span class="text-accent">⭐ 89</span><span class="text-amber-400">★★★★☆</span></div><p class="text-xs text-light/50 leading-relaxed line-clamp-2">Google 发布 Gemini Ultra 2，在多模态推理和长文本理解方面创下新纪录。原生支持 200 万 Token 上下文。</p><div class="flex items-center gap-2 mt-2 flex-wrap"><span class="tag text-[9px] py-0.5 px-2">AI 智能</span><span class="tag text-[9px] py-0.5 px-2 text-rose-400 border-rose-400/30">英文</span><span class="tag text-[9px] py-0.5 px-2">Google</span></div></div>
+      </article>
+      <!-- Article 4 -->
+      <article class="card flex flex-col sm:flex-row cursor-pointer group" onclick="showArticle()">
+        <div class="sm:w-48 aspect-[16/9] sm:aspect-auto relative overflow-hidden flex-shrink-0"><div class="absolute inset-0 bg-gradient-to-br from-purple-700/80 to-violet-900/80 group-hover:scale-105 transition-transform duration-500"></div><span class="absolute inset-0 flex items-center justify-center font-display font-extrabold text-xl text-white/90">$600亿</span></div>
+        <div class="p-4 flex-1 min-w-0"><h3 class="font-display font-bold text-[15px] leading-snug mb-1 group-hover:text-accent transition-colors">Anthropic 完成 $8B 融资，估值突破 $600 亿</h3><div class="flex items-center gap-2 text-[11px] text-muted mb-2"><span class="text-purple-400 font-semibold">Anthropic</span><span>·</span><span>3h</span><span>·</span><span>950 字</span><span>·</span><span class="text-accent">⭐ 85</span><span class="text-amber-400">★★★★☆</span></div><p class="text-xs text-light/50 leading-relaxed line-clamp-2">Anthropic 宣布完成新一轮 80 亿美元融资，公司估值达 600 亿美元。资金将用于加速 Claude 模型研发。</p><div class="flex items-center gap-2 mt-2 flex-wrap"><span class="tag text-[9px] py-0.5 px-2">融资</span><span class="tag text-[9px] py-0.5 px-2 text-rose-400 border-rose-400/30">英文</span></div></div>
+      </article>
+      <!-- Article 5 -->
+      <article class="card flex flex-col sm:flex-row cursor-pointer group" onclick="showArticle()">
+        <div class="sm:w-48 aspect-[16/9] sm:aspect-auto relative overflow-hidden flex-shrink-0"><div class="absolute inset-0 bg-gradient-to-br from-emerald-700/80 to-teal-900/80 group-hover:scale-105 transition-transform duration-500"></div><span class="absolute inset-0 flex items-center justify-center font-display font-extrabold text-xl text-white/90">LangGraph v2</span></div>
+        <div class="p-4 flex-1 min-w-0"><h3 class="font-display font-bold text-[15px] leading-snug mb-1 group-hover:text-accent transition-colors">LangGraph v2：原生多 Agent 状态协作框架</h3><div class="flex items-center gap-2 text-[11px] text-muted mb-2"><span class="text-emerald-400 font-semibold">LangChain</span><span>·</span><span>4h</span><span>·</span><span>1500 字</span><span>·</span><span class="text-accent">⭐ 78</span><span class="text-amber-400">★★★★☆</span></div><p class="text-xs text-light/50 leading-relaxed line-clamp-2">LangGraph v2 引入原生状态管理和多 Agent 协作框架，支持复杂工作流编排。</p><div class="flex items-center gap-2 mt-2 flex-wrap"><span class="tag text-[9px] py-0.5 px-2">Agent</span><span class="tag text-[9px] py-0.5 px-2 text-rose-400 border-rose-400/30">英文</span></div></div>
+      </article>
+      <!-- Article 6 -->
+      <article class="card flex flex-col sm:flex-row cursor-pointer group" onclick="showArticle()">
+        <div class="sm:w-48 aspect-[16/9] sm:aspect-auto relative overflow-hidden flex-shrink-0"><div class="absolute inset-0 bg-gradient-to-br from-blue-500/80 to-sky-900/80 group-hover:scale-105 transition-transform duration-500"></div><span class="absolute inset-0 flex items-center justify-center font-display font-extrabold text-xl text-white/90">Llama 4</span></div>
+        <div class="p-4 flex-1 min-w-0"><h3 class="font-display font-bold text-[15px] leading-snug mb-1 group-hover:text-accent transition-colors">Meta 开源 Llama 4 Scout/Maverick 双模型</h3><div class="flex items-center gap-2 text-[11px] text-muted mb-2"><span class="text-blue-300 font-semibold">Meta AI</span><span>·</span><span>5h</span><span>·</span><span>2800 字</span><span>·</span><span class="text-accent">⭐ 72</span><span class="text-amber-400">★★★★☆</span></div><p class="text-xs text-light/50 leading-relaxed line-clamp-2">Meta 发布 Llama 4 系列，包含轻量 Scout 和高性能 Maverick 两款模型，全部开源。</p><div class="flex items-center gap-2 mt-2 flex-wrap"><span class="tag text-[9px] py-0.5 px-2">开源</span><span class="tag text-[9px] py-0.5 px-2 text-rose-400 border-rose-400/30">英文</span><span class="tag text-[9px] py-0.5 px-2">Meta</span></div></div>
+      </article>
+      <!-- Article 7 -->
+      <article class="card flex flex-col sm:flex-row cursor-pointer group" onclick="showArticle()">
+        <div class="sm:w-48 aspect-[16/9] sm:aspect-auto relative overflow-hidden flex-shrink-0"><div class="absolute inset-0 bg-gradient-to-br from-rose-700/80 to-red-900/80 group-hover:scale-105 transition-transform duration-500"></div><span class="absolute inset-0 flex items-center justify-center font-display font-extrabold text-lg text-white/90">Harness Eng.</span></div>
+        <div class="p-4 flex-1 min-w-0"><h3 class="font-display font-bold text-[15px] leading-snug mb-1 group-hover:text-accent transition-colors">Harness Engineering：100 万行代码，0 人工审查</h3><div class="flex items-center gap-2 text-[11px] text-muted mb-2"><span class="text-pink-400 font-semibold">Latent Space</span><span>·</span><span>昨天</span><span>·</span><span>16148 字 (约65分钟)</span><span>·</span><span class="text-accent">⭐ 93</span><span class="text-amber-400">★★★★★</span></div><p class="text-xs text-light/50 leading-relaxed line-clamp-2">本文探讨了由 Ryan Lopopolo 领导的 OpenAI Frontier 团队进行的一项开创性实验，该实验将软件开发范式从"上下文工程"转向了 "Harness Engineering"。</p><div class="flex items-center gap-2 mt-2 flex-wrap"><span class="tag text-[9px] py-0.5 px-2">人工智能</span><span class="tag text-[9px] py-0.5 px-2 text-rose-400 border-rose-400/30">英文</span><span class="tag text-[9px] py-0.5 px-2">自主智能体</span><span class="tag text-[9px] py-0.5 px-2">OpenAI</span></div></div>
+      </article>
+      <!-- Article 8 -->
+      <article class="card flex flex-col sm:flex-row cursor-pointer group" onclick="showArticle()">
+        <div class="sm:w-48 aspect-[16/9] sm:aspect-auto relative overflow-hidden flex-shrink-0"><div class="absolute inset-0 bg-gradient-to-br from-amber-800/80 to-yellow-900/80 group-hover:scale-105 transition-transform duration-500"></div><span class="absolute inset-0 flex items-center justify-center font-display font-extrabold text-lg text-white/90">EU AI Act</span></div>
+        <div class="p-4 flex-1 min-w-0"><h3 class="font-display font-bold text-[15px] leading-snug mb-1 group-hover:text-accent transition-colors">EU《AI 法案》正式执行：首批罚单出炉</h3><div class="flex items-center gap-2 text-[11px] text-muted mb-2"><span class="text-rose-400 font-semibold">腾讯科技</span><span>·</span><span>6h</span><span>·</span><span>2100 字</span><span>·</span><span class="text-accent">⭐ 65</span><span class="text-amber-400">★★★☆☆</span></div><p class="text-xs text-light/50 leading-relaxed line-clamp-2">欧盟 AI 法案正式生效，首批针对未合规企业的罚单已经开出，涉及多家科技巨头。</p><div class="flex items-center gap-2 mt-2 flex-wrap"><span class="tag text-[9px] py-0.5 px-2">政策</span><span class="tag text-[9px] py-0.5 px-2 text-cyan border-cyan/30">中文</span></div></div>
+      </article>
+      <!-- Pagination -->
+      <div class="flex items-center justify-center gap-2 pt-8">
+        <a class="text-xs text-muted hover:text-light cursor-pointer flex items-center gap-1"><i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>上一页</a>
+        <span class="pg-btn act">1</span><span class="pg-btn">2</span><span class="pg-btn">3</span><span class="pg-btn">4</span><span class="pg-btn">5</span>
+        <span class="text-muted text-xs">···</span>
+        <span class="pg-btn">156</span>
+        <a class="text-xs text-muted hover:text-light cursor-pointer flex items-center gap-1">下一页 <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i></a>
+      </div>
+    </div>
+  </div>
+</section>
+</div>
+
+<!-- ========== PAGE: FEEDS ========== -->
+<div id="p-feeds" class="page">
+<section class="max-w-[1400px] mx-auto px-6 md:px-10 pt-24 pb-14">
+  <h2 class="font-display font-extrabold text-3xl mb-2">订阅源</h2>
+  <p class="text-sm text-muted mb-8 max-w-2xl">精心挑选的优质 AI 技术博客与资讯平台，持续追踪高质量信息源。</p>
+  <div class="flex flex-col sm:flex-row gap-3 mb-6">
+    <div class="flex-1 flex items-center gap-2 bg-raised border border-border rounded-xl px-4 py-2.5"><i data-lucide="search" class="w-4 h-4 text-muted"></i><input type="text" placeholder="搜索订阅源..." class="bg-transparent text-sm outline-none flex-1 text-light placeholder-muted"/></div>
+    <select class="bg-raised border border-border rounded-xl px-4 py-2.5 text-sm text-muted outline-none"><option>全部分类</option><option>AI 智能</option><option>软件工程</option></select>
+    <select class="bg-raised border border-border rounded-xl px-4 py-2.5 text-sm text-muted outline-none"><option>全部语言</option><option>中文</option><option>EN</option></select>
+  </div>
+  <p class="font-mono text-[11px] text-muted mb-4">共 <span class="text-accent">667</span> 个订阅源</p>
+  <div class="space-y-3">
+    <div class="src-row border border-border rounded-xl p-5 flex items-center gap-5"><div class="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">阿</div><div class="flex-1 min-w-0"><p class="font-semibold text-sm">阿里云开发者</p><p class="text-xs text-muted mt-0.5">关于阿里云的技术创新与工程实践</p><div class="flex gap-2 mt-2"><span class="tag text-[10px] py-0.5 px-2">软件工程</span><span class="tag text-[10px] py-0.5 px-2 text-cyan border-cyan/30">中文</span></div></div><div class="hidden sm:flex gap-8 text-center"><div><p class="font-mono text-sm font-bold">59</p><p class="font-mono text-[9px] text-muted">文章</p></div><div><p class="font-mono text-sm font-bold">23</p><p class="font-mono text-[9px] text-muted">优质</p></div><div><p class="font-mono text-sm font-bold text-accent">14,634</p><p class="font-mono text-[9px] text-muted">阅读</p></div></div></div>
+    <div class="src-row border border-border rounded-xl p-5 flex items-center gap-5"><div class="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-purple-700 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">量</div><div class="flex-1 min-w-0"><p class="font-semibold text-sm">量子位</p><p class="text-xs text-muted mt-0.5">追踪人工智能新趋势，报道科技行业新突破</p><div class="flex gap-2 mt-2"><span class="tag text-[10px] py-0.5 px-2">AI 智能</span><span class="tag text-[10px] py-0.5 px-2 text-cyan border-cyan/30">中文</span></div></div><div class="hidden sm:flex gap-8 text-center"><div><p class="font-mono text-sm font-bold">348</p><p class="font-mono text-[9px] text-muted">文章</p></div><div><p class="font-mono text-sm font-bold">4</p><p class="font-mono text-[9px] text-muted">优质</p></div><div><p class="font-mono text-sm font-bold text-accent">14,411</p><p class="font-mono text-[9px] text-muted">阅读</p></div></div></div>
+    <div class="src-row border border-border rounded-xl p-5 flex items-center gap-5"><div class="w-10 h-10 rounded-xl bg-gradient-to-br from-green-500 to-emerald-700 flex items-center justify-center text-white font-bold text-xs flex-shrink-0">IQ</div><div class="flex-1 min-w-0"><p class="font-semibold text-sm">InfoQ 中文</p><p class="text-xs text-muted mt-0.5">面向一线互联网公司核心技术人员的优质内容</p><div class="flex gap-2 mt-2"><span class="tag text-[10px] py-0.5 px-2">软件工程</span><span class="tag text-[10px] py-0.5 px-2 text-cyan border-cyan/30">中文</span></div></div><div class="hidden sm:flex gap-8 text-center"><div><p class="font-mono text-sm font-bold">240</p><p class="font-mono text-[9px] text-muted">文章</p></div><div><p class="font-mono text-sm font-bold">11</p><p class="font-mono text-[9px] text-muted">优质</p></div><div><p class="font-mono text-sm font-bold text-accent">13,661</p><p class="font-mono text-[9px] text-muted">阅读</p></div></div></div>
+    <div class="src-row border border-border rounded-xl p-5 flex items-center gap-5"><div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center text-white font-bold text-xs flex-shrink-0">OA</div><div class="flex-1 min-w-0"><p class="font-semibold text-sm">OpenAI Blog</p><p class="text-xs text-muted mt-0.5">Official research and product updates from OpenAI</p><div class="flex gap-2 mt-2"><span class="tag text-[10px] py-0.5 px-2">AI 智能</span><span class="tag text-[10px] py-0.5 px-2 text-rose-400 border-rose-400/30">EN</span></div></div><div class="hidden sm:flex gap-8 text-center"><div><p class="font-mono text-sm font-bold">87</p><p class="font-mono text-[9px] text-muted">文章</p></div><div><p class="font-mono text-sm font-bold">32</p><p class="font-mono text-[9px] text-muted">优质</p></div><div><p class="font-mono text-sm font-bold text-accent">52,810</p><p class="font-mono text-[9px] text-muted">阅读</p></div></div></div>
+  </div>
+</section>
+</div>
+
+<!-- ========== PAGE: CURATED ========== -->
+<div id="p-curated" class="page">
+<section class="max-w-[1400px] mx-auto px-6 md:px-10 pt-24 pb-14">
+  <div class="flex items-start justify-between mb-6">
+    <div><h2 class="font-display font-extrabold text-3xl mb-2">精选推送</h2><p class="text-sm text-muted">每周最重要 AI 新闻，按重要性排名。<span class="text-accent">订阅后每周一自动推送。</span></p></div>
+    <button class="flex items-center gap-2 bg-accent text-surface font-bold text-sm px-5 py-2.5 rounded-full hover:shadow-[0_0_20px_#f59e0b44] transition-all flex-shrink-0"><i data-lucide="mail" class="w-4 h-4"></i>订阅周刊</button>
+  </div>
+  <p class="font-mono text-[11px] text-muted mb-6"><i data-lucide="calendar" class="w-3.5 h-3.5 inline"></i> 第 89 期 · 2026-04-07</p>
+  <div class="flex gap-8">
+    <div class="hidden lg:block w-64 flex-shrink-0 sticky top-20 self-start space-y-1">
+      <p class="font-mono text-[10px] text-muted tracking-wider uppercase font-bold mb-3">目录</p>
+      <div class="cur-item act rounded-md"><span class="font-mono text-accent text-[10px] font-bold">1</span><p class="text-xs text-muted truncate">Gemma 4：同等规模最强开源模型</p></div>
+      <div class="cur-item rounded-md"><span class="font-mono text-accent text-[10px] font-bold">2</span><p class="text-xs text-muted truncate">Qwen3.6-Plus 编码智能体能力提升</p></div>
+      <div class="cur-item rounded-md"><span class="font-mono text-accent text-[10px] font-bold">3</span><p class="text-xs text-muted truncate">GLM-5V-Turbo 多模态 Coding 基座</p></div>
+      <div class="cur-item rounded-md"><span class="font-mono text-accent text-[10px] font-bold">4</span><p class="text-xs text-muted truncate">Claude Code 架构深度拆解</p></div>
+      <div class="cur-item rounded-md"><span class="font-mono text-accent text-[10px] font-bold">5</span><p class="text-xs text-muted truncate">AI 现状：「砌工厂」时代来临</p></div>
+    </div>
+    <div class="flex-1 min-w-0 space-y-10">
+      <article>
+        <div class="flex items-center gap-3 mb-3"><span class="font-mono text-accent font-bold text-lg">1</span><h3 class="font-display font-bold text-xl">Gemma 4：同等规模下最强大的开源模型</h3></div>
+        <div class="flex gap-4 mb-4 text-xs text-muted font-mono"><span>Google DeepMind</span><span>04-02</span><span>1258 字</span><span class="text-accent">⭐ 93</span></div>
+        <div class="aspect-[16/9] w-full rounded-xl bg-gradient-to-br from-cyan-900/40 to-blue-900/40 border border-border mb-4 flex items-center justify-center"><span class="font-display font-extrabold text-4xl text-cyan/60">Gemma 4</span></div>
+        <p class="text-sm text-light/70 leading-relaxed">Google 发布了最新的开放模型 Gemma 4，主打高级推理与 Agent 工作流。该系列涵盖从 E2B 到 31B Dense 四种规格，其中 31B 版本在 Arena AI 榜单名列前茅。Gemma 4 原生支持多模态输入、函数调用及最高 256K 上下文处理。</p>
+      </article>
+      <article>
+        <div class="flex items-center gap-3 mb-3"><span class="font-mono text-accent font-bold text-lg">2</span><h3 class="font-display font-bold text-xl">Qwen3.6-Plus：编码智能体能力全面提升</h3></div>
+        <div class="flex gap-4 mb-4 text-xs text-muted font-mono"><span>Qwen Team</span><span>04-03</span><span>890 字</span><span class="text-accent">⭐ 87</span></div>
+        <div class="aspect-[16/9] w-full rounded-xl bg-gradient-to-br from-violet-900/40 to-purple-900/40 border border-border mb-4 flex items-center justify-center"><span class="font-display font-extrabold text-4xl text-purple-400/60">Qwen 3.6</span></div>
+        <p class="text-sm text-light/70 leading-relaxed">阿里通义千问团队发布 Qwen3.6-Plus，在 SWE-Bench 上超越 Claude Sonnet，编码智能体能力进入第一梯队。支持 Tool Use 和多步推理链。</p>
+      </article>
+    </div>
+  </div>
+</section>
+</div>
+
+<!-- ========== PAGE: GITHUB ========== -->
+<div id="p-github" class="page">
+<section class="max-w-[1400px] mx-auto px-6 md:px-10 pt-24 pb-14">
+  <h2 class="font-display font-extrabold text-3xl mb-2">GitHub Trend 趋势雷达</h2>
+  <p class="text-sm text-muted mb-6">追踪 Star 飙升项目与社区热门趋势，发现下一个技术风口。</p>
+  <div class="flex items-center gap-3 mb-8">
+    <button class="flex items-center gap-2 bg-accent text-surface font-bold text-xs px-4 py-2 rounded-lg"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>刷新</button>
+    <span class="font-mono text-xs text-muted">时间范围：<strong class="text-light">7 天</strong></span>
+    <span class="font-mono text-xs text-muted">排序：<strong class="text-light">最新收录</strong></span>
+    <span class="font-mono text-xs text-muted ml-auto">234 个项目</span>
+  </div>
+  <p class="font-mono text-[11px] text-muted mb-4 font-bold">GitHub 日榜 <span class="text-light/40 ml-2">148 个项目</span></p>
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+    <div class="gh-card"><p class="font-display font-bold text-sm mb-2">codecrafters-io/build-your-own-x</p><div class="flex items-center gap-3 mb-3"><span class="font-mono text-xs text-accent font-bold flex items-center gap-1"><i data-lucide="star" class="w-3 h-3"></i>479.5k</span><span class="tag text-[10px] py-0 px-2">video</span></div><p class="text-xs text-light/60 leading-relaxed line-clamp-3">通过从零开始重构你喜爱的技术来精进编程 — 构建自己的数据库、操作系统、编译器等</p><p class="font-mono text-[10px] text-muted mt-3 flex items-center gap-1"><i data-lucide="github" class="w-3 h-3"></i>GitHub</p></div>
+    <div class="gh-card"><p class="font-display font-bold text-sm mb-2">freeCodeCamp/freeCodeCamp</p><div class="flex items-center gap-3 mb-3"><span class="font-mono text-xs text-accent font-bold flex items-center gap-1"><i data-lucide="star" class="w-3 h-3"></i>441.7k</span><span class="tag text-[10px] py-0 px-2">TypeScript</span></div><p class="text-xs text-light/60 leading-relaxed line-clamp-3">freeCodeCamp.org 的开源代码库和课程。免费学习数学、编程和计算机科学。</p><p class="font-mono text-[10px] text-muted mt-3 flex items-center gap-1"><i data-lucide="github" class="w-3 h-3"></i>GitHub</p></div>
+    <div class="gh-card"><p class="font-display font-bold text-sm mb-2">jwasham/coding-interview-university</p><div class="flex items-center gap-3 mb-3"><span class="font-mono text-xs text-accent font-bold flex items-center gap-1"><i data-lucide="star" class="w-3 h-3"></i>340.1k</span></div><p class="text-xs text-light/60 leading-relaxed line-clamp-3">成为软件工程师的完整计算机科学学习计划 | 编程面试大学</p><p class="font-mono text-[10px] text-muted mt-3 flex items-center gap-1"><i data-lucide="github" class="w-3 h-3"></i>GitHub</p></div>
+    <div class="gh-card"><p class="font-display font-bold text-sm mb-2">ollama/ollama</p><div class="flex items-center gap-3 mb-3"><span class="font-mono text-xs text-accent font-bold flex items-center gap-1"><i data-lucide="star" class="w-3 h-3"></i>167.8k</span><span class="tag text-[10px] py-0 px-2">Go</span></div><p class="text-xs text-light/60 leading-relaxed line-clamp-3">本地运行大语言模型的最简单方式。支持 Llama、Gemma、Mistral 等</p><p class="font-mono text-[10px] text-muted mt-3 flex items-center gap-1"><i data-lucide="github" class="w-3 h-3"></i>GitHub</p></div>
+    <div class="gh-card"><p class="font-display font-bold text-sm mb-2">f/prompts.chat</p><div class="flex items-center gap-3 mb-3"><span class="font-mono text-xs text-accent font-bold flex items-center gap-1"><i data-lucide="star" class="w-3 h-3"></i>157.5k</span><span class="tag text-[10px] py-0 px-2">HTML</span></div><p class="text-xs text-light/60 leading-relaxed line-clamp-3">ChatGPT Prompt 工程指南，精选高质量提示词模板合集</p><p class="font-mono text-[10px] text-muted mt-3 flex items-center gap-1"><i data-lucide="github" class="w-3 h-3"></i>GitHub</p></div>
+    <div class="gh-card"><p class="font-display font-bold text-sm mb-2">obra/superpowers</p><div class="flex items-center gap-3 mb-3"><span class="font-mono text-xs text-accent font-bold flex items-center gap-1"><i data-lucide="star" class="w-3 h-3"></i>129.6k</span><span class="tag text-[10px] py-0 px-2">Shell</span></div><p class="text-xs text-light/60 leading-relaxed line-clamp-3">AI 超能力工具箱 — 最佳 AI 工具链与工作流集合</p><p class="font-mono text-[10px] text-muted mt-3 flex items-center gap-1"><i data-lucide="github" class="w-3 h-3"></i>GitHub</p></div>
+  </div>
+</section>
+</div>
+
+<!-- FOOTER -->
+<footer class="max-w-[1400px] mx-auto px-6 md:px-10 py-8 border-t border-border"><div class="flex flex-col sm:flex-row items-center justify-between gap-4"><span class="font-mono text-[10px] text-muted">© 2026 AI Pulse</span><span class="font-mono text-[10px] text-muted">Data refreshed every 120s</span></div></footer>
+
+<!-- SEARCH OVERLAY -->
+<div id="search-overlay" class="fixed inset-0 z-[55] flex items-start justify-center pt-[15vh] p-4 hidden" onclick="handleSearchOverlay(event)">
+  <div class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
+  <div id="search-card" class="relative z-10 w-full max-w-lg rounded-2xl border border-border bg-raised overflow-hidden" style="animation:reveal .3s cubic-bezier(.16,1,.3,1) both">
+    <div class="flex items-center gap-3 px-5 py-4 border-b border-border">
+      <i data-lucide="search" class="w-5 h-5 text-muted flex-shrink-0"></i>
+      <input id="search-input" type="text" placeholder="搜索新闻、订阅源、GitHub 项目..." class="bg-transparent text-sm outline-none flex-1 text-light placeholder-muted" autofocus/>
+      <kbd class="font-mono text-[10px] text-muted bg-surface px-2 py-0.5 rounded border border-border">ESC</kbd>
+    </div>
+    <div class="p-4">
+      <p class="text-[10px] text-muted font-mono tracking-wider uppercase mb-3">快速跳转</p>
+      <div class="space-y-1">
+        <div class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-subtle cursor-pointer transition-colors" onclick="go('news');closeSearch()"><i data-lucide="newspaper" class="w-4 h-4 text-muted"></i><span class="text-sm">新闻</span><span class="ml-auto text-[10px] text-muted">1,287 条</span></div>
+        <div class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-subtle cursor-pointer transition-colors" onclick="go('feeds');closeSearch()"><i data-lucide="rss" class="w-4 h-4 text-muted"></i><span class="text-sm">订阅源</span><span class="ml-auto text-[10px] text-muted">667 个</span></div>
+        <div class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-subtle cursor-pointer transition-colors" onclick="go('github');closeSearch()"><i data-lucide="trending-up" class="w-4 h-4 text-muted"></i><span class="text-sm">GitHub 趋势</span><span class="ml-auto text-[10px] text-muted">234 个</span></div>
+        <div class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-subtle cursor-pointer transition-colors" onclick="go('curated');closeSearch()"><i data-lucide="crown" class="w-4 h-4 text-amber-400"></i><span class="text-sm">精选推送</span><span class="ml-auto text-[9px] font-mono font-bold bg-gradient-to-r from-amber-500 to-orange-500 text-surface px-1.5 py-0.5 rounded-full">PRO</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BOTTOM SHEET -->
+<div id="bottom-sheet" class="fixed bottom-0 left-0 right-0 z-50 hidden"><div class="bottom-sheet border-t border-accent/30" style="background:linear-gradient(135deg,#131316,#1a1510)"><div class="max-w-3xl mx-auto px-6 py-6 text-center relative">
+  <button onclick="closeSheet()" class="absolute top-4 right-4 text-muted hover:text-light"><i data-lucide="x" class="w-5 h-5"></i></button>
+  <h3 class="font-display font-bold text-xl mb-1.5">继续免费阅读完整内容</h3>
+  <p class="text-sm text-muted mb-5">创建账户即可阅读全文，或升级订阅获取无限访问</p>
+  <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+    <button class="w-full sm:w-auto px-8 py-3 bg-accent text-surface font-bold text-sm rounded-full hover:shadow-[0_0_30px_#f59e0b44] transition-all flex items-center justify-center gap-2"><i data-lucide="user-plus" class="w-4 h-4"></i>创建免费账户</button>
+    <button onclick="openModal()" class="w-full sm:w-auto px-8 py-3 border border-border text-light text-sm font-semibold rounded-full hover:border-light/30 transition-colors flex items-center justify-center gap-2"><i data-lucide="crown" class="w-4 h-4 text-accent"></i>成为 Pro 订阅者</button>
+  </div>
+  <p class="font-mono text-[10px] text-muted mt-4">已有账户？<a href="javascript:void(0)" onclick="openModal()" class="text-accent underline">登录</a></p>
+</div></div></div>
+
+<!-- LOGIN MODAL -->
+<div id="modal-overlay" class="fixed inset-0 z-[60] flex items-center justify-center p-4 hidden" onclick="handleOverlay(event)"><div class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div><div id="modal-card" class="relative z-10 w-full max-w-sm rounded-2xl border border-border bg-raised p-8" style="animation:reveal .4s cubic-bezier(.16,1,.3,1) both">
+  <button onclick="closeModal()" class="absolute top-4 right-4 text-muted hover:text-light"><i data-lucide="x" class="w-5 h-5"></i></button>
+  <div class="text-center mb-8"><div class="w-12 h-12 mx-auto mb-4 rounded-xl bg-gradient-to-br from-accent to-amber-500 flex items-center justify-center"><i data-lucide="zap" class="w-6 h-6 text-surface"></i></div><h3 class="font-display font-bold text-xl mb-1">连接您的账户</h3><p class="text-sm text-muted">登录解锁 AI Pulse 完整体验</p></div>
+  <div class="space-y-3"><button class="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl border border-border bg-surface text-sm font-semibold hover:border-light/20 transition-colors"><i data-lucide="github" class="w-5 h-5"></i>GitHub 登录</button><button class="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl border border-border bg-surface text-sm font-semibold hover:border-light/20 transition-colors"><svg class="w-5 h-5" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 01-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>Google 登录</button></div>
+  <p class="text-center font-mono text-[10px] text-muted mt-6">登录即同意服务条款与隐私政策</p>
+</div></div>
+
+<script>
+lucide.createIcons();
+
+// === NAV SWITCHING ===
+function go(name){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('p-'+name).classList.add('active');
+  document.querySelector('[data-p="'+name+'"]').classList.add('active');
+  window.scrollTo({top:0,behavior:'smooth'});
+  closeSheet();
+}
+document.querySelectorAll('.nav-item').forEach(n=>{n.addEventListener('click',()=>go(n.dataset.p))});
+
+// === MODAL ===
+function openModal(){document.getElementById('modal-overlay').classList.remove('hidden');document.body.style.overflow='hidden';lucide.createIcons()}
+function closeModal(){document.getElementById('modal-overlay').classList.add('hidden');document.body.style.overflow=''}
+function handleOverlay(e){if(!document.getElementById('modal-card').contains(e.target))closeModal()}
+
+// === SEARCH ===
+function openSearch(){document.getElementById('search-overlay').classList.remove('hidden');document.body.style.overflow='hidden';lucide.createIcons();setTimeout(()=>document.getElementById('search-input').focus(),100)}
+function closeSearch(){document.getElementById('search-overlay').classList.add('hidden');document.body.style.overflow=''}
+function handleSearchOverlay(e){if(!document.getElementById('search-card').contains(e.target))closeSearch()}
+document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='k'){e.preventDefault();openSearch()}});
+
+// === ADVANCED FILTER ===
+function toggleAdvFilter(){const f=document.getElementById('adv-filter');f.classList.toggle('open')}
+
+// === SOURCE SIDEBAR ===
+function filterSrc(el,src){document.querySelectorAll('.src-side-item').forEach(s=>s.classList.remove('act'));el.classList.add('act')}
+
+// === BOTTOM SHEET ===
+let st=null;
+function showArticle(){if(st)clearTimeout(st);st=setTimeout(()=>{document.getElementById('bottom-sheet').classList.remove('hidden');lucide.createIcons()},1200)}
+function closeSheet(){document.getElementById('bottom-sheet').classList.add('hidden')}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal();closeSheet();closeSearch()}});
+
+// === CANVAS ===
+(function(){
+  const c=document.getElementById('neuro-canvas'),x=c.getContext('2d');
+  let w,h,ns=[],m={x:-9e3,y:-9e3};
+  function resize(){const r=c.parentElement.getBoundingClientRect();w=c.width=r.width;h=c.height=r.height}
+  window.addEventListener('resize',resize);resize();
+  for(let i=0;i<70;i++)ns.push({x:Math.random()*w,y:Math.random()*h,vx:(Math.random()-.5)*.4,vy:(Math.random()-.5)*.4,r:Math.random()*2+1,p:Math.random()*6.28,b:Math.random()>.7});
+  c.parentElement.addEventListener('mousemove',e=>{const r=c.getBoundingClientRect();m.x=e.clientX-r.left;m.y=e.clientY-r.top});
+  c.parentElement.addEventListener('mouseleave',()=>{m.x=-9e3;m.y=-9e3});
+  function draw(){
+    x.clearRect(0,0,w,h);
+    for(let i=0;i<ns.length;i++){const a=ns[i];a.x+=a.vx;a.y+=a.vy;a.p+=.02;
+      if(a.x<0||a.x>w)a.vx*=-1;if(a.y<0||a.y>h)a.vy*=-1;
+      const dx=m.x-a.x,dy=m.y-a.y,dm=Math.sqrt(dx*dx+dy*dy);
+      if(dm<200){a.vx+=dx*5e-5;a.vy+=dy*5e-5}
+      for(let j=i+1;j<ns.length;j++){const b=ns[j],ex=a.x-b.x,ey=a.y-b.y,d=Math.sqrt(ex*ex+ey*ey);
+        if(d<150){const al=(1-d/150)*.15*(0.5+0.5*Math.sin(a.p));x.beginPath();x.moveTo(a.x,a.y);x.lineTo(b.x,b.y);
+          x.strokeStyle=a.b&&b.b?`rgba(245,158,11,${al*1.5})`:`rgba(100,100,110,${al})`;x.lineWidth=.6;x.stroke()}}
+    }
+    for(const n of ns){const g=.3+.3*Math.sin(n.p);
+      if(n.b){x.beginPath();x.arc(n.x,n.y,n.r*2.5,0,6.28);x.fillStyle=`rgba(245,158,11,${g*.15})`;x.fill();
+        x.beginPath();x.arc(n.x,n.y,n.r,0,6.28);x.fillStyle=`rgba(245,158,11,${.5+g*.5})`;x.fill()}
+      else{x.beginPath();x.arc(n.x,n.y,n.r,0,6.28);x.fillStyle=`rgba(130,130,140,${.2+g*.3})`;x.fill()}}
+    requestAnimationFrame(draw)}
+  draw();
+})();
+</script>
+</body>
+</html>
